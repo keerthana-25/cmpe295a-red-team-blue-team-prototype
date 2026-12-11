@@ -77,7 +77,7 @@ class CrashRecoveryEndToEndTests(unittest.TestCase):
         self.procs.append(proc)
         base = f"http://127.0.0.1:{port}"
         started = time.time()
-        deadline = started + 15
+        deadline = started + 60  # hosted CI runners are several times slower than a laptop
         last_error = None
         while time.time() < deadline:
             if proc.poll() is not None:
@@ -137,10 +137,10 @@ class CrashRecoveryEndToEndTests(unittest.TestCase):
         status, data = _post(f"{base1}/api/experiments", small_budget_body)
         run_id = data["run_id"]
 
-        deadline = time.time() + 20
+        deadline = time.time() + 90
         st = {"status": "running"}
         while time.time() < deadline and st["status"] == "running":
-            st = _get(f"{base1}/api/experiments/{run_id}/status")
+            st = _get(f"{base1}/api/experiments/{run_id}/status", timeout=30)
             time.sleep(0.2)
         self.assertEqual(st["status"], "complete")
         proc1.kill()
