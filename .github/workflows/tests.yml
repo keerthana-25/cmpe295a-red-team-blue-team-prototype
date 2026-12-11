@@ -19,7 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        # 3.9 is not available on the current Ubuntu runner image; it is covered on macOS and Windows below.
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
         include:
           # macOS and Windows: oldest and newest supported Python
           # (see docs/PORTABILITY_CHECKLIST.md).
@@ -28,8 +29,8 @@ jobs:
           - { os: windows-latest, python: "3.9" }
           - { os: windows-latest, python: "3.14" }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - name: Run tests
