@@ -81,6 +81,12 @@ class RunStore:
         with self._lock:
             self._conn.close()
 
+    def __enter__(self) -> "RunStore":
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        self.close()
+
     # ------------------------------------------------------------------ writes
     def create_run(self, run_id: str, config_dict: dict[str, Any]) -> None:
         now = utc_now_iso()
