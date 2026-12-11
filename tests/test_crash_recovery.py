@@ -50,6 +50,7 @@ class CrashRecoveryEndToEndTests(unittest.TestCase):
         self.db_path = os.path.join(self.tmp.name, "runs.db")
         self.env = dict(os.environ, RTBT_RUNS_DB=self.db_path)
         self.procs = []
+        self.logs = []
 
     def tearDown(self):
         for p in self.procs:
@@ -60,22 +61,41 @@ class CrashRecoveryEndToEndTests(unittest.TestCase):
                 pass
             if p.stdout:
                 p.stdout.close()
+        for log in self.logs:
+            log.close()  # Windows cannot delete a file that is still open
         self.tmp.cleanup()
 
     def _start_server(self):
         port = _free_port()
+        # Server output goes to a file, not a pipe: nothing reads the pipe while the test runs, and
+        # the output is what explains a server that fails to start.
+        log_path = os.path.join(self.tmp.name, f"server-{port}.log")
+        log = open(log_path, "w", encoding="utf-8")
+        self.logs.append(log)
         proc = subprocess.Popen([sys.executable, "run_web.py", "--port", str(port)], cwd=str(ROOT), env=self.env,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                                stdout=log, stderr=subprocess.STDOUT, text=True)
         self.procs.append(proc)
         base = f"http://127.0.0.1:{port}"
-        deadline = time.time() + 15
+        started = time.time()
+        deadline = started + 15
+        last_error = None
         while time.time() < deadline:
+            if proc.poll() is not None:
+                break  # the server exited: waiting longer cannot help
             try:
                 _get(f"{base}/api/suite", timeout=2)
                 return proc, base
-            except Exception:
+            except Exception as exc:
+                last_error = exc
                 time.sleep(0.2)
-        raise AssertionError("server never came up")
+        exit_code = proc.poll()
+        log.flush()
+        with open(log_path, encoding="utf-8", errors="replace") as fh:
+            output = fh.read()[-4000:]
+        raise AssertionError(
+            f"server never came up after {time.time() - started:.1f}s "
+            f"(exit code: {exit_code if exit_code is not None else 'still running'}; "
+            f"last request error: {last_error!r})\n--- server output ---\n{output}")
 
     def test_a_killed_server_leaves_an_interrupted_run_that_a_fresh_server_can_see_and_recover(self):
         proc1, base1 = self._start_server()
