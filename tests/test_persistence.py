@@ -19,10 +19,10 @@ def _open_store(test: unittest.TestCase, path) -> RunStore:
 class RunStoreTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
+        # Registered as a cleanup (not tearDown) so it runs after every store's close() cleanup:
+        # cleanups run last-in-first-out, and Windows cannot delete a database file that is still open.
+        self.addCleanup(self.tmp.cleanup)
         self.db_path = Path(self.tmp.name) / "runs.db"
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def test_a_completed_campaign_is_recorded_and_never_needs_to_be_repeated(self):
         store = _open_store(self, self.db_path)

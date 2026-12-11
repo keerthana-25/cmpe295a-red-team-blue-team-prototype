@@ -93,7 +93,9 @@ class CliCheckpointAndResume(unittest.TestCase):
         self.assertEqual(len(rows), 2 * 2 * 2 * 2)
         self.assertTrue(all(r["status"] == "complete" for r in rows))
         rebuilt = rebuild_report(store, "r1")
-        exported = report_from_dict(json.loads(next(self.tmp.glob("exp-*.json")).read_text()))
+        # "exp-*.json" also matches the exp-*.hashes.json sidecar, and glob order is filesystem-dependent.
+        report_json = next(p for p in self.tmp.glob("exp-*.json") if not p.name.endswith(".hashes.json"))
+        exported = report_from_dict(json.loads(report_json.read_text()))
         self.assertEqual(_metrics_by_campaign(rebuilt), _metrics_by_campaign(exported))
 
     def test_resume_reruns_only_unfinished_campaigns_and_matches_an_uninterrupted_run(self):
