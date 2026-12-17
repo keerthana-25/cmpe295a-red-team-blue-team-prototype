@@ -1,0 +1,39 @@
+name: tests
+
+# Runs the standard-library test suite on every push and pull request.
+# The project has no third-party dependencies, so there is nothing to install.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        # 3.9 is not available on the current Ubuntu runner image; it is covered on macOS and Windows below.
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          # macOS and Windows: oldest and newest supported Python
+          # (see docs/PORTABILITY_CHECKLIST.md).
+          - { os: macos-latest, python: "3.9" }
+          - { os: macos-latest, python: "3.14" }
+          - { os: windows-latest, python: "3.9" }
+          - { os: windows-latest, python: "3.14" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate scenarios
+        run: python scripts/validate_scenarios.py
