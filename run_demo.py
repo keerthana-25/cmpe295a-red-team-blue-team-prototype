@@ -185,6 +185,14 @@ def main() -> None:
     if (args.resume or args.list_runs or args.run_id) and not args.db:
         raise SystemExit("--resume, --list-runs and --run-id need --db PATH (the SQLite run store).")
     store = RunStore(args.db) if args.db else None
+    try:
+        _run(args, store)
+    finally:
+        if store:
+            store.close()
+
+
+def _run(args, store: RunStore | None) -> None:
     if args.list_runs:
         for r in store.list_runs():
             done = sum(1 for c in store.get_campaigns(r["run_id"]) if c["status"] == "complete")
